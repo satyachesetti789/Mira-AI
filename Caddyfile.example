@@ -1,0 +1,8 @@
+# Rename to Caddyfile and replace app.yourdomain.com with your real domain.
+# Point an DNS A-record for app.yourdomain.com -> your VPS IPv4 address.
+app.yourdomain.com {
+    reverse_proxy mira:3000 {
+        # Flush Server-Sent Events (SSE) immediately for live call transcripts
+        flush_interval -1
+    }
+}
