@@ -10,8 +10,9 @@ import {
 } from "lucide-react";
 import { cn } from "../utils/cn";
 import { navigate } from "../platform/api";
+import { gsap, getLenis, prefersReducedMotion } from "../anim/motion";
 
-/* ------------------------- scroll reveal ------------------------- */
+/* ------------------------- scroll reveal (GSAP) ------------------------- */
 
 export function Reveal({
   children,
@@ -26,24 +27,65 @@ export function Reveal({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            el.classList.add("is-visible");
-            obs.disconnect();
-          }
-        });
-      },
-      { threshold: 0.12 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
+    if (prefersReducedMotion()) {
+      el.classList.add("is-visible");
+      return;
+    }
+    const ctx = gsap.context(() => {
+      gsap.to(el, {
+        opacity: 1,
+        y: 0,
+        duration: 1.05,
+        delay: delay / 1000,
+        ease: "expo.out",
+        scrollTrigger: { trigger: el, start: "top 90%", once: true },
+      });
+    });
+    return () => ctx.revert();
+  }, [delay]);
   return (
-    <div ref={ref} className={cn("reveal", className)} style={{ transitionDelay: `${delay}ms` }}>
+    <div ref={ref} className={cn("reveal", className)}>
       {children}
     </div>
+  );
+}
+
+/* ------------------------- magnetic hover wrapper ----------------------- */
+
+export function Magnetic({
+  children,
+  className,
+  strength = 0.28,
+}: {
+  children: ReactNode;
+  className?: string;
+  strength?: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || prefersReducedMotion()) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    const move = (e: MouseEvent) => {
+      const r = el.getBoundingClientRect();
+      const x = e.clientX - (r.left + r.width / 2);
+      const y = e.clientY - (r.top + r.height / 2);
+      gsap.to(el, { x: x * strength, y: y * strength, duration: 0.5, ease: "power3.out" });
+    };
+    const leave = () =>
+      gsap.to(el, { x: 0, y: 0, duration: 0.7, ease: "elastic.out(1, 0.45)" });
+    el.addEventListener("mousemove", move);
+    el.addEventListener("mouseleave", leave);
+    return () => {
+      el.removeEventListener("mousemove", move);
+      el.removeEventListener("mouseleave", leave);
+      gsap.killTweensOf(el);
+    };
+  }, [strength]);
+  return (
+    <span ref={ref} className={cn("inline-block will-change-transform", className)}>
+      {children}
+    </span>
   );
 }
 
@@ -126,11 +168,11 @@ export function stopSpeak() {
 
 const links = [
   { label: "Product", href: "#product" },
+  { label: "Industries", href: "#industries" },
   { label: "Live demo", href: "#demo" },
   { label: "How it works", href: "#how" },
   { label: "Results", href: "#results" },
   { label: "Pricing", href: "#pricing" },
-  { label: "Hosting", href: "#hosting" },
 ];
 
 export function Logo({ dark = false }: { dark?: boolean }) {
@@ -145,7 +187,7 @@ export function Logo({ dark = false }: { dark?: boolean }) {
           Mira
         </span>
         <span className={cn("block text-[10px] font-bold tracking-[0.22em] uppercase", dark ? "text-white/60" : "text-ink/50")}>
-          Health AI
+          Voice AI
         </span>
       </span>
     </a>
@@ -154,18 +196,31 @@ export function Logo({ dark = false }: { dark?: boolean }) {
 
 export function Nav({ onBook }: { onBook: () => void }) {
   const [scrolled, setScrolled] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [open, setOpen] = useState(false);
+
   useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 24);
+    let last = window.scrollY;
+    const fn = () => {
+      const y = window.scrollY;
+      setScrolled(y > 24);
+      if (y > 180 && y > last + 6) setHidden(true);
+      else if (y < last - 6 || y < 180) setHidden(false);
+      last = y;
+    };
     fn();
     window.addEventListener("scroll", fn, { passive: true });
     return () => window.removeEventListener("scroll", fn);
   }, []);
+
   return (
     <header
       className={cn(
-        "fixed inset-x-0 top-0 z-50 transition-all duration-300",
-        scrolled ? "bg-cream/85 shadow-[0_1px_0_rgba(11,29,26,0.08)] backdrop-blur-xl" : "bg-transparent"
+        "fixed inset-x-0 top-0 z-50 transition-all duration-300 ease-out",
+        hidden && !open ? "-translate-y-full" : "translate-y-0",
+        scrolled || open
+          ? "bg-cream/85 shadow-[0_1px_0_rgba(11,29,26,0.08)] backdrop-blur-xl"
+          : "bg-transparent"
       )}
     >
       <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -188,13 +243,15 @@ export function Nav({ onBook }: { onBook: () => void }) {
           >
             Agency console
           </button>
-          <button
-            onClick={onBook}
-            className="group inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
-          >
-            Book a demo
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-          </button>
+          <Magnetic strength={0.22}>
+            <button
+              onClick={onBook}
+              className="group inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
+            >
+              Book a demo
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </button>
+          </Magnetic>
         </div>
         <button
           className="flex h-10 w-10 items-center justify-center rounded-full border border-ink/10 bg-white/70 lg:hidden"
@@ -244,18 +301,20 @@ export function Nav({ onBook }: { onBook: () => void }) {
 
 export function DemoModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [sent, setSent] = useState(false);
-  const [form, setForm] = useState({ name: "", clinic: "", phone: "", size: "1 location" });
+  const [form, setForm] = useState({ name: "", company: "", phone: "", size: "1 location" });
   useEffect(() => {
     if (open) {
       setSent(false);
+      getLenis()?.stop();
       document.body.style.overflow = "hidden";
     } else {
+      getLenis()?.start();
       document.body.style.overflow = "";
     }
     return () => {
       document.body.style.overflow = "";
     };
-  }, [open ]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center p-0 sm:items-center sm:p-6">
@@ -264,7 +323,7 @@ export function DemoModal({ open, onClose }: { open: boolean; onClose: () => voi
         <div className="flex items-center justify-between bg-brand-950 px-6 py-5 text-white">
           <div>
             <p className="text-[11px] font-bold tracking-[0.2em] text-brand-300 uppercase">Book a demo</p>
-            <h3 className="mt-1 font-display text-2xl font-medium">See Mira call your patients</h3>
+            <h3 className="mt-1 font-display text-2xl font-medium">See Mira call your leads</h3>
           </div>
           <button onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20" aria-label="Close">
             <X className="h-5 w-5" />
@@ -306,17 +365,17 @@ export function DemoModal({ open, onClose }: { open: boolean; onClose: () => voi
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="Dr. Rao"
+                  placeholder="Priya Sharma"
                   className="w-full rounded-xl border border-ink/15 bg-white px-4 py-3 text-sm outline-none placeholder:text-ink/35 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-ink/70">Clinic name</span>
+                <span className="mb-1.5 block text-xs font-semibold text-ink/70">Company</span>
                 <input
                   required
-                  value={form.clinic}
-                  onChange={(e) => setForm({ ...form, clinic: e.target.value })}
-                  placeholder="Smile Studio"
+                  value={form.company}
+                  onChange={(e) => setForm({ ...form, company: e.target.value })}
+                  placeholder="Skyline Realty"
                   className="w-full rounded-xl border border-ink/15 bg-white px-4 py-3 text-sm outline-none placeholder:text-ink/35 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
                 />
               </label>
@@ -332,9 +391,9 @@ export function DemoModal({ open, onClose }: { open: boolean; onClose: () => voi
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-ink/70">Practice size</span>
+              <span className="mb-1.5 block text-xs font-semibold text-ink/70">Business size</span>
               <div className="grid grid-cols-3 gap-2">
-                {["1 location", "2–5", "6+ / DSO"].map((s) => (
+                {["1 location", "2–5", "6+ / Enterprise"].map((s) => (
                   <button
                     type="button"
                     key={s}
@@ -367,6 +426,25 @@ export function DemoModal({ open, onClose }: { open: boolean; onClose: () => voi
 /* ----------------------------- footer ----------------------------- */
 
 export function Footer({ onBook }: { onBook: () => void }) {
+  const wordmarkRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    const el = wordmarkRef.current;
+    if (!el || prefersReducedMotion()) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        { yPercent: 34 },
+        {
+          yPercent: 0,
+          ease: "none",
+          scrollTrigger: { trigger: el.parentElement, start: "top bottom", end: "bottom bottom", scrub: true },
+        }
+      );
+    });
+    return () => ctx.revert();
+  }, []);
+
   return (
     <footer className="relative overflow-hidden bg-brand-950 text-white">
       <div className="dot-grid absolute inset-0 opacity-[0.12] invert" />
@@ -375,23 +453,25 @@ export function Footer({ onBook }: { onBook: () => void }) {
           <div>
             <Logo dark />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/60">
-              The outbound AI receptionist for dental & medical clinics. Recall overdue patients, rescue
-              no-shows and fill tomorrow's schedule — on autopilot.
+              The outbound AI receptionist for teams that live on the phone. Reactivate leads, rescue
+              no-shows and fill tomorrow's calendar — across every industry.
             </p>
-            <button
-              onClick={onBook}
-              className="group mt-6 inline-flex items-center gap-2 rounded-full bg-coral-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-coral-600"
-            >
-              Book a demo
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </button>
+            <Magnetic strength={0.2}>
+              <button
+                onClick={onBook}
+                className="group mt-6 inline-flex items-center gap-2 rounded-full bg-coral-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-coral-600"
+              >
+                Book a demo
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </button>
+            </Magnetic>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
             {[
-              { h: "Product", items: ["Recall & reactivation", "No-show rescue", "Open treatment", "Inbound receptionist", "SMS + WhatsApp"] },
+              { h: "Product", items: ["Reactivation plays", "Lead follow-up", "Missed-call rescue", "Inbound agent", "SMS + WhatsApp"] },
               { h: "Company", items: ["About", "Careers", "Press kit", "Contact", "Partner program"] },
               { h: "Resources", items: ["Hosting guide", "API docs", "Prompt library", "ROI calculator", "Status"] },
-              { h: "Compliance", items: ["DPDP Act 2023", "TRAI DLT", "NDNC / DNC", "9 AM–9 PM IST", "Security"] },
+              { h: "Compliance", items: ["SOC 2 report", "GDPR", "DPDP Act 2023", "TCPA / DNC", "Security"] },
             ].map((col) => (
               <div key={col.h}>
                 <p className="text-[11px] font-bold tracking-[0.2em] text-white/40 uppercase">{col.h}</p>
@@ -408,8 +488,20 @@ export function Footer({ onBook }: { onBook: () => void }) {
             ))}
           </div>
         </div>
-        <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/45 sm:flex-row sm:items-center">
-          <p>© 2026 Mira Health AI · Concept demo inspired by Kairos-style recall products. Not affiliated with Kairos Health.</p>
+
+        {/* scroll-linked giant wordmark */}
+        <div className="mt-12 h-[13vw] min-h-[70px] overflow-hidden sm:h-[12vw]">
+          <p
+            ref={wordmarkRef}
+            className="text-center font-display text-[19vw] leading-[0.78] font-semibold tracking-tight text-white/[0.07] select-none sm:text-[16vw]"
+            aria-hidden="true"
+          >
+            Mira
+          </p>
+        </div>
+
+        <div className="mt-6 flex flex-col items-start justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/45 sm:flex-row sm:items-center">
+          <p>© 2026 Mira AI · Concept demo. All rights reserved.</p>
           <p className="flex items-center gap-4">
             <span>Privacy</span>
             <span>Terms</span>
