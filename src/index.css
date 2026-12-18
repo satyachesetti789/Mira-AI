@@ -31,8 +31,16 @@
   --color-gold-500: #d99a26;
 }
 
-html {
-  scroll-behavior: smooth;
+/* Lenis owns smooth scrolling — no native scroll-behavior. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
 }
 
 body {
@@ -139,15 +147,46 @@ body {
   animation: ring-spin 1s linear infinite;
 }
 
-/* ---------- reveal on scroll ---------- */
+/* ---------- reveal on scroll (GSAP animates the inline styles) ---------- */
 .reveal {
   opacity: 0;
-  transform: translateY(28px);
-  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translateY(34px);
+  will-change: opacity, transform;
 }
 .reveal.is-visible {
   opacity: 1;
   transform: translateY(0);
+  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* masked line reveal helper (hero headline) */
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+/* horizontal industry track: clip only while GSAP pin is active */
+.industry-viewport.is-pinned {
+  overflow-x: hidden;
+}
+
+/* word rotator grid: every word stacks in the same cell */
+.word-rotator {
+  display: inline-grid;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.word-rotator > span {
+  grid-area: 1 / 1;
+  will-change: transform;
 }
 
 /* ---------- scrollbars ---------- */

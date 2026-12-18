@@ -30,51 +30,51 @@ import { Reveal, SectionHeading, speak, stopSpeak } from "./chrome";
 const pillars: { icon: LucideIcon; eyebrow: string; title: string; copy: string; points: string[]; accent: string }[] = [
   {
     icon: UserRoundCheck,
-    eyebrow: "Recall & reactivation",
-    title: "Bring familiar faces back",
-    copy: "Reach patients due for a cleaning or fallen out of routine — and help them find a time to come back.",
-    points: ["Auto-builds overdue lists from your PMS", "Calls in the patient's language", "Books straight into open slots"],
+    eyebrow: "Reactivation",
+    title: "Wake up the quiet ones",
+    copy: "Reach the leads and customers who went quiet — and give them a reason to come back this week.",
+    points: ["Auto-builds stale lists from your CRM", "Calls in their language", "Books straight into open slots"],
     accent: "bg-brand-600",
   },
   {
     icon: MessagesSquare,
-    eyebrow: "Patient follow-up",
-    title: "Keep the conversation going",
-    copy: "Follow up with patients who still need to book. Mira handles the outreach so your team can focus on the people in front of them.",
+    eyebrow: "Follow-up",
+    title: "Never let a warm lead cool",
+    copy: "Every enquiry gets a call back within minutes. Mira handles the outreach so your team can focus on the people in front of them.",
     points: ["Smart retries across 3 call windows", "SMS + WhatsApp fallback", "Summaries written back to records"],
     accent: "bg-coral-500",
   },
   {
     icon: CalendarClock,
     eyebrow: "Rescheduling",
-    title: "Give missed visits another chance",
-    copy: "Help patients who cancelled or missed a visit get back on the schedule with a friendly call and options that work.",
+    title: "Give missed slots another chance",
+    copy: "No-shows, cancellations and failed deliveries — Mira turns a hole in the schedule into a confirmed booking.",
     points: ["No-show rescue within 24 hours", "Waitlist backfilling in minutes", "Zero double-bookings, ever"],
     accent: "bg-gold-500",
   },
 ];
 
 const extraPlays = [
-  { icon: HeartHandshake, label: "Open-treatment nudges" },
+  { icon: HeartHandshake, label: "Quote & estimate nudges" },
   { icon: Star, label: "Review requests" },
-  { icon: Cake, label: "Birthday + check-up wishes" },
-  { icon: BellRing, label: "Pre-visit reminders" },
-  { icon: Languages, label: "Post-op check-ins" },
-  { icon: FileCheck2, label: "Insurance renewals" },
+  { icon: Cake, label: "Birthday & anniversary wishes" },
+  { icon: BellRing, label: "Reminders & confirmations" },
+  { icon: Languages, label: "Post-purchase check-ins" },
+  { icon: FileCheck2, label: "Renewal & refill calls" },
 ];
 
 export function Pillars() {
   return (
     <section id="product" className="relative mx-auto max-w-7xl scroll-mt-20 px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
       <SectionHeading
-        eyebrow="Keep patients connected"
+        eyebrow="Keep customers close"
         title={
           <>
-            The care is personal. <br />
+            The service is personal. <br />
             <span className="text-brand-700 italic">The follow-up should be, too.</span>
           </>
         }
-        copy="From overdue cleanings to a visit that needs a new date, Mira helps your practice stay in touch — with calls that feel human, at a scale no front desk can match."
+        copy="From a lead that went quiet to a booking that needs a new date, Mira keeps every conversation moving — with calls that feel human, at a scale no team can match."
       />
       <div className="mt-12 grid gap-5 lg:grid-cols-3">
         {pillars.map((p, i) => (
@@ -120,18 +120,18 @@ export function Pillars() {
 /* ========================== HOW IT WORKS ========================== */
 
 const steps = [
-  { icon: Database, n: "01", t: "Connect your software", d: "Two-way sync with your PMS/EHR. Mira reads recall lists, open slots, and patient preferences." },
-  { icon: ListFilter, n: "02", t: "Build the recall list", d: "Overdue, cancelled, no-show, open treatment — segmented automatically, scrubbed against DNC." },
+  { icon: Database, n: "01", t: "Connect your stack", d: "Two-way sync with your CRM, calendar, PMS or store. Mira reads call lists, open slots and customer context." },
+  { icon: ListFilter, n: "02", t: "Build the call list", d: "Stale leads, no-shows, dormant customers — segmented automatically and scrubbed against DNC before a single dial." },
   { icon: PhoneOutgoing, n: "03", t: "Mira makes the calls", d: "Natural conversations in 30+ languages. Objections handled, slots held, SMS sent when needed." },
-  { icon: CalendarCheck2, n: "04", t: "Schedule fills itself", d: "Bookings, notes and outcomes sync back instantly. Your team just sees a fuller day." },
+  { icon: CalendarCheck2, n: "04", t: "The calendar fills itself", d: "Bookings, notes and outcomes sync back instantly. Your team just sees a fuller day." },
 ];
 
 const pipeline = [
-  { icon: Mic, label: "Patient speaks", sub: "8kHz telephony audio" },
+  { icon: Mic, label: "They speak", sub: "8kHz telephony audio" },
   { icon: AudioWaveform, label: "Speech → text", sub: "Deepgram · <300ms" },
   { icon: Brain, label: "Mira thinks", sub: "LLM + your playbook" },
   { icon: AudioWaveform, label: "Text → speech", sub: "Neural voice" },
-  { icon: PhoneOutgoing, label: "Patient hears", sub: "Barge-in supported" },
+  { icon: PhoneOutgoing, label: "They hear", sub: "Barge-in supported" },
 ];
 
 export function HowItWorks() {
@@ -145,10 +145,10 @@ export function HowItWorks() {
           eyebrow="How it works"
           title={
             <>
-              From recall list to booked chair, <span className="text-brand-300 italic">in one call.</span>
+              From cold list to <span className="text-brand-300 italic">warm booking.</span>
             </>
           }
-          copy="No headsets, no extra hires, no end-of-day call backlog. Mira plugs into the systems you already use."
+          copy="No headsets, no extra hires, no end-of-day call backlog. Mira plugs into the stack you already use."
         />
 
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -237,10 +237,10 @@ export function Scenarios() {
         eyebrow="Real conversations"
         title={
           <>
-            Calls your patients <span className="text-brand-700 italic">actually enjoy.</span>
+            Calls your customers <span className="text-brand-700 italic">actually enjoy.</span>
           </>
         }
-        copy="Four plays, four outcomes. Every call ends with a booking, a callback, an SMS — or a clean opt-out. Nothing falls through."
+        copy="Four plays, four outcomes — one from each core segment. Every call ends with a booking, a callback, an SMS — or a clean opt-out. Nothing falls through."
       />
 
       <Reveal delay={100}>
@@ -249,21 +249,21 @@ export function Scenarios() {
           <div className="flex flex-col gap-5">
             <div className="relative overflow-hidden rounded-3xl shadow-xl">
               <img
-                src="https://images.pexels.com/photos/5355841/pexels-photo-5355841.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1200"
-                alt="Dentist treating a patient in a modern clinic"
+                src="/images/results.jpg"
+                alt="A business owner taking a call in a bright modern shop"
                 className="h-64 w-full object-cover sm:h-72"
                 loading="lazy"
               />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/80 to-transparent p-5 pt-12">
-                <p className="text-sm font-bold text-white">Smile Studio Dental · Hyderabad</p>
-                <p className="text-xs text-white/70">Running Mira Recall since Sep 2026</p>
+                <p className="text-sm font-bold text-white">Teams in 8+ industries · running Mira daily</p>
+                <p className="text-xs text-white/70">Healthcare · real estate · retail · hospitality</p>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               {[
-                { v: "+212", l: "reactivated patients" },
-                { v: "₹8.4L", l: "recovered revenue" },
-                { v: "0", l: "extra staff hired" },
+                { v: "+184", l: "leads reactivated" },
+                { v: "₹62L", l: "pipeline recovered" },
+                { v: "0", l: "extra hires" },
               ].map((m) => (
                 <div key={m.l} className="rounded-2xl border border-ink/10 bg-white p-4 text-center shadow-sm">
                   <p className="font-display text-2xl font-semibold text-brand-700 sm:text-3xl">{m.v}</p>
@@ -319,7 +319,7 @@ export function Scenarios() {
                     )}
                   >
                     <p className={cn("mb-0.5 text-[10px] font-bold tracking-wider uppercase", l.from === "agent" ? "text-brand-700" : "text-white/80")}>
-                      {l.from === "agent" ? "Mira · AI" : "Patient"}
+                      {l.from === "agent" ? "Mira · AI" : sc.peer}
                     </p>
                     {l.text}
                   </div>
@@ -327,7 +327,7 @@ export function Scenarios() {
               ))}
             </div>
             <div className="flex items-center justify-between border-t border-ink/8 bg-cream/60 px-5 py-3">
-              <p className="text-xs text-ink/50">Auto-summary + outcome synced to PMS after every call</p>
+              <p className="text-xs text-ink/50">Auto-summary + outcome synced to your CRM after every call</p>
               <a href="#demo" className="inline-flex items-center gap-1 text-xs font-bold text-brand-700">
                 Run it yourself <ArrowUpRight className="h-3.5 w-3.5" />
               </a>
@@ -342,10 +342,10 @@ export function Scenarios() {
 /* ========================== COMPLIANCE =========================== */
 
 const shields = [
-  { icon: ShieldCheck, t: "DPDP Act 2023 ready", d: "Consent-first dialling, data stays in India regions, erasure on request." },
-  { icon: FileCheck2, t: "HIPAA posture", d: "BAAs with sub-processors, encrypted recordings, PHI field-level security." },
-  { icon: BellRing, t: "TRAI DLT + DNC scrub", d: "Every list cleaned against do-not-call registries before a single dial." },
-  { icon: HeartHandshake, t: "AI disclosure always", d: "Mira introduces herself as AI in the first 10 seconds of every call." },
+  { icon: ShieldCheck, t: "Consent-first by design", d: "Data stays in-region, erasure on request, and every call is logged for audit." },
+  { icon: FileCheck2, t: "DNC / DLT / TCPA scrubbed", d: "Lists cleaned against do-not-call registries and calling windows enforced before a single dial." },
+  { icon: BellRing, t: "AI disclosure always", d: "Mira introduces herself as AI in the first 10 seconds of every call, in every market." },
+  { icon: HeartHandshake, t: "Opt-out, honoured instantly", d: "One opt-out suppresses the person everywhere, forever, within seconds." },
 ];
 
 export function Compliance() {
@@ -358,11 +358,11 @@ export function Compliance() {
             Outbound calling, minus the compliance anxiety.
           </h2>
           <p className="mt-3 text-[15px] leading-relaxed text-ink/60">
-            Healthcare outreach lives or dies on trust. Mira is built consent-first — for India's DPDP
-            Act and TRAI rules, and for HIPAA workflows in the US.
+            Every industry has its rules. Mira is built consent-first — for India's DPDP Act and TRAI,
+            GDPR in Europe, TCPA in the US, and HIPAA-ready workflows for healthcare.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            {["ISO 27001", "SOC 2 Type II", "DPDP", "HIPAA", "TRAI DLT", "GDPR"].map((b) => (
+            {["ISO 27001", "SOC 2 Type II", "DPDP", "GDPR", "TCPA", "HIPAA"].map((b) => (
               <span key={b} className="rounded-lg border border-ink/10 bg-white px-3 py-1.5 font-mono text-[11px] font-bold text-ink/70">
                 {b}
               </span>

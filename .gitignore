@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+out/
+coverage/
+
+# env / local config
+.env
+.env.*
+!.env.example
+
+# logs & caches
+*.log
+npm-debug.log*
+.vite/
+.cache/
+
+# editors / OS
+.DS_Store
+.idea/
+.vscode/

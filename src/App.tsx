@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Nav, DemoModal, Footer } from "./components/chrome";
 import Hero from "./components/Hero";
+import { Industries } from "./components/Industries";
 import { Pillars, HowItWorks, Scenarios, Compliance } from "./components/Sections";
 import Console from "./components/Console";
 import { Pricing, Hosting, Faq, Cta } from "./components/Business";
@@ -8,6 +9,7 @@ import PlatformApp from "./platform/PlatformApp";
 import ClientPortal from "./platform/ClientPortal";
 import OnboardingWizard from "./platform/OnboardingWizard";
 import WidgetPreview from "./platform/WidgetPreview";
+import { useSmoothScroll } from "./anim/motion";
 
 function usePathname() {
   const [path, setPath] = useState(() => window.location.pathname);
@@ -23,6 +25,9 @@ export default function App() {
   const pathname = usePathname();
   const [bookOpen, setBookOpen] = useState(false);
   const openBook = () => setBookOpen(true);
+
+  // Lenis smooth scroll + GSAP ticker only on the marketing site
+  useSmoothScroll(pathname === "/");
 
   if (pathname === "/onboard") {
     return <OnboardingWizard publicMode />;
@@ -48,6 +53,7 @@ export default function App() {
       <Nav onBook={openBook} />
       <main>
         <Hero onBook={openBook} />
+        <Industries />
         <Pillars />
         <Console />
         <HowItWorks />

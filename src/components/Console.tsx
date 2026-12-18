@@ -23,13 +23,12 @@ import {
 } from "lucide-react";
 import { cn } from "../utils/cn";
 import {
-  patients,
-  segments,
+  verticals,
+  verticalOrder,
   voices,
   outcomes,
-  buildTranscript,
-  buildSummary,
-  type Patient,
+  type VerticalId,
+  type Lead,
   type SegmentId,
   type OutcomeId,
   type ScriptLine,
@@ -44,7 +43,7 @@ type Tab = "launch" | "live" | "analytics" | "brain";
 
 interface SimCall {
   key: string;
-  patient: Patient;
+  patient: Lead;
   status: CallStatus;
   outcome?: OutcomeId;
   lines: ScriptLine[];
@@ -68,9 +67,9 @@ interface Toast {
 
 const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
-function pickOutcome(p: Patient, sms: boolean): OutcomeId {
+function pickOutcome(sms: boolean, bookRate: number): OutcomeId {
   const r = Math.random();
-  const b = segments[p.segment].bookRate;
+  const b = bookRate;
   if (r < b) return "booked";
   if (r < b + 0.16) return "callback";
   if (r < b + 0.16 + (sms ? 0.15 : 0.04)) return "sms";
@@ -78,9 +77,9 @@ function pickOutcome(p: Patient, sms: boolean): OutcomeId {
   return "voicemail";
 }
 
-function parseCSV(text: string): Patient[] {
+function parseCSV(text: string): Lead[] {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 30);
-  const out: Patient[] = [];
+  const out: Lead[] = [];
   lines.forEach((ln, i) => {
     if (i === 0 && /name/i.test(ln) && /phone/i.test(ln)) return;
     const parts = ln.split(/[,;\t]/).map((s) => s.trim());
@@ -90,9 +89,9 @@ function parseCSV(text: string): Patient[] {
         name: parts[0].slice(0, 40),
         phone: (parts[1] || "—").slice(0, 20),
         segment: "overdue",
-        reason: parts[2]?.slice(0, 40) || "Cleaning due",
-        detail: "Imported from CSV",
-        lastVisit: "—",
+        reason: parts[2]?.slice(0, 40) || "Follow-up due",
+        hook: parts[2]?.slice(0, 60) || "you're on our follow-up list",
+        lastTouch: "—",
         slot: ["Tue · 10:00 AM", "Wed · 9:30 AM", "Thu · 5:30 PM", "Fri · 11:15 AM"][i % 4],
         language: "English",
       });
@@ -165,6 +164,8 @@ function StatusPill({ call }: { call: SimCall }) {
 
 export default function Console() {
   const [tab, setTab] = useState<Tab>("launch");
+  const [vertId, setVertId] = useState<VerticalId>("healthcare");
+  const V = verticals[vertId];
 
   // config
   const [segFilter, setSegFilter] = useState<SegmentId | "all">("all");
@@ -175,7 +176,24 @@ export default function Console() {
   const [window_, setWindow_] = useState("10 AM – 1 PM");
   const [campaignName, setCampaignName] = useState("December recall drive");
   const [speed, setSpeed] = useState<1 | 2>(1);
-  const [customList, setCustomList] = useState<Patient[] | null>(null);
+  const [customList, setCustomList] = useState<Lead[] | null>(null);
+
+  // reset the workspace whenever the segment switch changes
+  useEffect(() => {
+    const v = verticals[vertId];
+    setPrompt(v.prompt);
+    setCampaignName(v.campaign);
+    setCustomList(null);
+    setSegFilter("all");
+    setMaxCalls(10);
+    setRoiList(v.roi.list);
+    setRoiRate(v.roi.rate);
+    setRoiValue(v.roi.value);
+    stopSpeak();
+    if (phase !== "idle") setPhase("idle");
+    setRunId((r) => r + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vertId]);
 
   // run
   const [runId, setRunId] = useState(0);
@@ -186,9 +204,7 @@ export default function Console() {
   const [selected, setSelected] = useState<string | null>(null);
 
   // brain
-  const [prompt, setPrompt] = useState(
-    "You are Mira, the warm AI receptionist for Smile Studio Dental in Hyderabad. You call patients who are overdue, cancelled, or missed visits. Always introduce yourself as the clinic's AI assistant in the first 10 seconds. Offer at most TWO specific slots. If the patient hesitates, acknowledge, reassure, and offer an alternative. Never discuss other patients. If asked about cost, quote the estimate on file and mention EMI options. On opt-out, confirm politely and end the call."
-  );
+  const [prompt, setPrompt] = useState(verticals.healthcare.prompt);
   const [warmth, setWarmth] = useState(80);
   const [pace, setPace] = useState(55);
   const [persist, setPersist] = useState(65);
@@ -204,15 +220,15 @@ export default function Console() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const baseList = useMemo(() => {
-    const src = customList ?? patients;
+    const src = customList ?? V.leads;
     const filtered = segFilter === "all" ? src : src.filter((p) => p.segment === segFilter);
     return filtered.slice(0, maxCalls);
-  }, [segFilter, maxCalls, customList]);
+  }, [segFilter, maxCalls, customList, V.leads]);
 
-  const buildQueue = (list: Patient[], rid: number, sms: boolean): SimCall[] =>
+  const buildQueue = (list: Lead[], rid: number, sms: boolean): SimCall[] =>
     list.map((p) => {
-      const outcome = pickOutcome(p, sms);
-      return { key: `${rid}-${p.id}`, patient: p, status: "queued", outcome, lines: buildTranscript(p, outcome), shown: 0, ticks: 0, duration: 0 };
+      const outcome = pickOutcome(sms, V.segments[p.segment].bookRate);
+      return { key: `${rid}-${p.id}`, patient: p, status: "queued", outcome, lines: V.buildTranscript(p, outcome), shown: 0, ticks: 0, duration: 0 };
     });
 
   // (re)build queue while idle
@@ -282,7 +298,7 @@ export default function Console() {
     if (phase === "running" && calls.length > 0 && calls.every((c) => c.status === "done")) {
       setPhase("done");
       const booked = calls.filter((c) => c.outcome === "booked").length;
-      pushToast("Campaign complete", `${booked} appointments booked from ${calls.length} dials`);
+      pushToast("Campaign complete", `${booked} ${V.bookedCount} booked from ${calls.length} dials`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [calls, phase]);
@@ -309,8 +325,8 @@ export default function Console() {
         seenRef.current.add(k2);
         const nm = c.patient.name.split(" ")[0];
         if (c.outcome === "booked") {
-          fresh.push({ id: idRef.current++, text: `${c.patient.name} booked · ${c.patient.slot}`, time: now(), tone: "book" });
-          pushToast("Appointment booked", `${c.patient.name} · ${c.patient.slot}`);
+          fresh.push({ id: idRef.current++, text: `${c.patient.name} · ${V.bookLabel} · ${c.patient.slot}`, time: now(), tone: "book" });
+          pushToast(V.bookedToast, `${c.patient.name} · ${c.patient.slot}`);
           if (!selected) setSelected(c.key);
         } else if (c.outcome === "callback") fresh.push({ id: idRef.current++, text: `${nm} asked for a callback — retry scheduled`, time: now(), tone: "warn" });
         else if (c.outcome === "sms") fresh.push({ id: idRef.current++, text: `SMS with booking link sent to ${nm}`, time: now(), tone: "sms" });
@@ -343,9 +359,9 @@ export default function Console() {
       contactRate: done.length ? Math.round((connected / done.length) * 100) : 0,
       bookRate: done.length ? Math.round((by("booked") / done.length) * 100) : 0,
       avgDur: dur.length ? Math.round(dur.reduce((a, c) => a + c.duration, 0) / dur.length) : 0,
-      revenue: by("booked") * 3200,
+      revenue: by("booked") * V.revenueUnit,
     };
-  }, [calls]);
+  }, [calls, V.revenueUnit]);
 
   const cumulative = useMemo(() => {
     let n = 0;
@@ -366,7 +382,7 @@ export default function Console() {
     setFeed([]);
     setPhase("running");
     setTab("live");
-    pushToast("Campaign launched", `${baseList.length} patients · ${voices.find((v) => v.id === voiceId)?.name} on the line`);
+    pushToast("Campaign launched", `${baseList.length} ${V.unit} · ${voices.find((v) => v.id === voiceId)?.name} on the line`);
   };
 
   const reset = () => {
@@ -390,7 +406,7 @@ export default function Console() {
       setCustomList(list);
       setSegFilter("all");
       setMaxCalls(Math.min(14, list.length));
-      pushToast("List imported", `${list.length} patients ready to dial`);
+      pushToast("List imported", `${list.length} ${V.unit} ready to dial`);
     };
     r.readAsText(f);
   };
@@ -416,14 +432,34 @@ export default function Console() {
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
           dark
-          eyebrow="Interactive demo"
+          eyebrow="Interactive demo · live simulator"
           title={
             <>
-              Don't take our word for it. <span className="text-brand-300 italic">Run a recall drive.</span>
+              Don't take our word for it. <span className="text-brand-300 italic">Run a campaign.</span>
             </>
           }
-          copy="This is a working simulator of the Mira console — configure a campaign, launch it, and watch bookings roll in with transcripts, outcomes and revenue."
+          copy="This is a working simulator of the Mira console — pick a segment, configure a campaign, launch it, and watch outcomes roll in with transcripts, bookings and revenue."
         />
+
+        {/* segment switcher */}
+        <Reveal delay={70}>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+            <span className="mr-2 text-[11px] font-bold tracking-[0.18em] text-white/40 uppercase">Segment</span>
+            {verticalOrder.map((id) => (
+              <button
+                key={id}
+                disabled={phase === "running"}
+                onClick={() => setVertId(id)}
+                className={cn(
+                  "rounded-full px-4 py-2 text-[13px] font-bold transition disabled:opacity-50",
+                  vertId === id ? "bg-white text-ink shadow-lg" : "bg-white/8 text-white/65 ring-1 ring-white/10 hover:bg-white/12 hover:text-white"
+                )}
+              >
+                {verticals[id].label}
+              </button>
+            ))}
+          </div>
+        </Reveal>
 
         <Reveal delay={120}>
           <div className="relative mt-10 overflow-hidden rounded-[28px] border border-white/12 bg-[#0a1f1b]/90 shadow-2xl backdrop-blur">
@@ -434,7 +470,7 @@ export default function Console() {
                   <PhoneCall className="h-5 w-5 text-white" />
                 </span>
                 <div>
-                  <p className="text-sm font-bold">Recall console · Smile Studio Dental</p>
+                  <p className="text-sm font-bold">Campaign console · {V.business}</p>
                   <p className="flex items-center gap-1.5 text-xs text-white/55">
                     <span className={cn("h-1.5 w-1.5 rounded-full", phase === "running" ? "animate-pulse bg-brand-400" : "bg-white/30")} />
                     {phase === "running" ? "Dialling live — 3 parallel lines" : phase === "paused" ? "Paused" : phase === "done" ? "Campaign complete" : "Ready to launch"}
@@ -519,7 +555,7 @@ export default function Console() {
                       />
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-xs font-bold tracking-wider text-white/60 uppercase">Patient segment</label>
+                      <label className="mb-1.5 block text-xs font-bold tracking-wider text-white/60 uppercase">{V.segmentNoun}</label>
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                         {(["all", "overdue", "cancelled", "noshow", "treatment"] as const).map((s) => (
                           <button
@@ -531,7 +567,7 @@ export default function Console() {
                               segFilter === s ? "border-brand-400 bg-brand-500/25 text-white" : "border-white/10 bg-white/[0.03] text-white/60 hover:border-white/25 hover:text-white"
                             )}
                           >
-                            {s === "all" ? "All segments" : segments[s].label}
+                            {s === "all" ? "All segments" : V.segments[s].label}
                           </button>
                         ))}
                       </div>
@@ -618,7 +654,7 @@ export default function Console() {
                     <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-6">
                       <div className="flex items-center justify-between">
                         <p className="flex items-center gap-2 text-sm font-bold">
-                          <Users className="h-4 w-4 text-brand-300" /> Recall list · {baseList.length} patients
+                          <Users className="h-4 w-4 text-brand-300" /> {V.listLabel} · {baseList.length} {V.unit}
                         </p>
                         <div className="flex gap-2">
                           <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold text-white/80 transition hover:bg-white/20 hover:text-white">
@@ -639,10 +675,10 @@ export default function Console() {
                               <p className="truncate text-[13px] font-bold">{p.name}</p>
                               <p className="truncate text-[11px] text-white/50">{p.reason} · {p.phone}</p>
                             </div>
-                            <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold", segments[p.segment].soft)}>{segments[p.segment].label}</span>
+                            <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold", V.segments[p.segment].soft)}>{V.segments[p.segment].label}</span>
                           </div>
                         ))}
-                        {baseList.length === 0 && <p className="py-6 text-center text-sm text-white/50">No patients in this segment — pick another.</p>}
+                        {baseList.length === 0 && <p className="py-6 text-center text-sm text-white/50">No {V.unit} in this segment — pick another.</p>}
                       </div>
                       <p className="mt-2 text-[11px] text-white/40">CSV format: name, phone, reason — scrubbed against DNC before dialling.</p>
                     </div>
@@ -654,7 +690,7 @@ export default function Console() {
                         <li>1. List scrubbed against DNC · consented hours checked</li>
                         <li>2. {voice.name} dials on 3 parallel lines, {window_}</li>
                         <li>3. Objections handled · slots held · {smsFallback ? "SMS fallback on" : "voice only"}</li>
-                        <li>4. Bookings + summaries sync back to your PMS</li>
+                        <li>4. Bookings + summaries sync back to your {V.syncTarget}</li>
                       </ul>
                     </div>
                   </div>
@@ -666,7 +702,7 @@ export default function Console() {
                 <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
                   <div className="overflow-hidden rounded-2xl border border-white/10">
                     <div className="grid grid-cols-[1fr_auto] items-center gap-2 border-b border-white/10 bg-white/[0.05] px-4 py-2.5 text-[11px] font-bold tracking-wider text-white/50 uppercase sm:grid-cols-[1.3fr_1fr_auto]">
-                      <span>Patient</span>
+                      <span>Contact</span>
                       <span className="hidden sm:block">Reason</span>
                       <span className="text-right">Status</span>
                     </div>
@@ -730,14 +766,14 @@ export default function Console() {
                             {sel.status === "done" && sel.outcome === "booked" && (
                               <div className="animate-pop-in flex items-center gap-2.5 rounded-xl border border-brand-400/30 bg-brand-500/15 px-3.5 py-2.5">
                                 <CalendarCheck2 className="h-4.5 w-4.5 shrink-0 text-brand-300" />
-                                <p className="text-[13px] font-bold text-brand-200">Booked · {sel.patient.slot}</p>
+                                <p className="text-[13px] font-bold text-brand-200">{V.bookLabel} · {sel.patient.slot}</p>
                               </div>
                             )}
                           </div>
                           {sel.status === "done" && sel.outcome && (
                             <div className="border-t border-white/10 bg-brand-950/50 px-4 py-3">
-                              <p className="text-[10px] font-bold tracking-widest text-brand-300 uppercase">AI summary → PMS</p>
-                              <p className="mt-1 text-xs leading-relaxed text-white/65">{buildSummary(sel.patient, sel.outcome)}</p>
+                              <p className="text-[10px] font-bold tracking-widest text-brand-300 uppercase">AI summary → {V.syncTarget}</p>
+                              <p className="mt-1 text-xs leading-relaxed text-white/65">{V.buildSummary(sel.patient, sel.outcome)}</p>
                             </div>
                           )}
                         </>
@@ -769,10 +805,10 @@ export default function Console() {
                   <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
                     {[
                       { l: "Contact rate", v: `${stats.contactRate}%`, sub: `${stats.connected}/${stats.done} connected` },
-                      { l: "Booking rate", v: `${stats.bookRate}%`, sub: `${stats.booked} appointments` },
+                      { l: V.bookRateLabel, v: `${stats.bookRate}%`, sub: `${stats.booked} ${V.bookedCount}` },
                       { l: "Avg call", v: `${stats.avgDur}s`, sub: "talk time" },
                       { l: "SMS sent", v: `${stats.sms + stats.voicemail}`, sub: "fallbacks delivered" },
-                      { l: "Est. revenue", v: inr(stats.revenue), sub: "@ ₹3,200 / visit", hot: true },
+                      { l: "Est. revenue", v: inr(stats.revenue), sub: `@ ${inr(V.revenueUnit)} / ${V.valueNoun}`, hot: true },
                     ].map((k) => (
                       <div key={k.l} className={cn("rounded-2xl border p-4", k.hot ? "border-gold-400/40 bg-gold-400/10" : "border-white/10 bg-white/[0.04]")}>
                         <p className="text-[11px] font-bold tracking-wider text-white/50 uppercase">{k.l}</p>
@@ -786,7 +822,7 @@ export default function Console() {
                     {/* cumulative chart */}
                     <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                       <div className="flex items-center justify-between">
-                        <p className="text-sm font-bold">Bookings over this campaign</p>
+                        <p className="text-sm font-bold">{V.chartTitle}</p>
                         <span className="rounded-full bg-brand-500/20 px-3 py-1 text-[11px] font-bold text-brand-200">cumulative</span>
                       </div>
                       <CumulativeChart data={cumulative} total={stats.total} />
@@ -812,28 +848,28 @@ export default function Console() {
                   {/* ROI */}
                   <div className="rounded-2xl border border-gold-400/30 bg-gradient-to-br from-gold-400/10 to-transparent p-5 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-bold">ROI calculator — model your own recall list</p>
+                      <p className="text-sm font-bold">ROI calculator — model your own list</p>
                       <p className="rounded-full bg-gold-400 px-3.5 py-1 text-xs font-bold text-ink">{roiMultiple}× return</p>
                     </div>
                     <div className="mt-4 grid gap-5 lg:grid-cols-2">
                       <div className="space-y-4">
                         <div>
-                          <p className="mb-1.5 text-xs font-bold text-white/60">Dormant patients in your system</p>
+                          <p className="mb-1.5 text-xs font-bold text-white/60">{V.roi.listLabel}</p>
                           <Slider value={roiList} min={200} max={10000} step={100} onChange={setRoiList} format={(v) => v.toLocaleString("en-IN")} />
                         </div>
                         <div>
-                          <p className="mb-1.5 text-xs font-bold text-white/60">Expected reactivation rate</p>
+                          <p className="mb-1.5 text-xs font-bold text-white/60">{V.roi.rateLabel}</p>
                           <Slider value={roiRate} min={5} max={60} onChange={setRoiRate} format={(v) => `${v}%`} />
                         </div>
                         <div>
-                          <p className="mb-1.5 text-xs font-bold text-white/60">Average visit value</p>
+                          <p className="mb-1.5 text-xs font-bold text-white/60">{V.roi.valueLabel}</p>
                           <Slider value={roiValue} min={500} max={15000} step={100} onChange={setRoiValue} format={(v) => inr(v)} />
                         </div>
                       </div>
                       <div className="grid grid-cols-3 content-center gap-3">
                         {[
-                          { l: "Patients back", v: roiBooked.toLocaleString("en-IN") },
-                          { l: "Recovered revenue", v: inr(roiRevenue) },
+                          { l: V.roi.backLabel, v: roiBooked.toLocaleString("en-IN") },
+                          { l: V.roi.revenueLabel, v: inr(roiRevenue) },
                           { l: "Mira cost", v: inr(roiCost) },
                         ].map((k) => (
                           <div key={k.l} className="rounded-2xl bg-brand-950/60 p-4 text-center ring-1 ring-white/10">
@@ -841,9 +877,7 @@ export default function Console() {
                             <p className="mt-1 text-[11px] text-white/50">{k.l}</p>
                           </div>
                         ))}
-                        <p className="col-span-3 text-center text-xs text-white/45">
-                          Assumes 90-second calls @ ~₹12/call all-in + Growth plan. One reactivated crown patient alone can pay for the quarter.
-                        </p>
+                        <p className="col-span-3 text-center text-xs text-white/45">{V.roi.note}</p>
                       </div>
                     </div>
                   </div>
@@ -903,7 +937,7 @@ export default function Console() {
                           <div key={v.id} className={cn("rounded-xl border p-3 transition", voiceId === v.id ? "border-brand-400/60 bg-brand-500/10" : "border-white/10")}>
                             <div className="flex items-center gap-2.5">
                               <button
-                                onClick={() => { stopSpeak(); speak(v.sample); setVoiceId(v.id); }}
+                                onClick={() => { stopSpeak(); speak(V.voiceSamples[v.id]); setVoiceId(v.id); }}
                                 className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition", voiceId === v.id ? "bg-brand-500 text-white" : "bg-white/10 text-white/70 hover:bg-white/20")}
                                 aria-label={`Play ${v.name}`}
                               >
@@ -923,11 +957,11 @@ export default function Console() {
                       <div className="mt-3 space-y-2.5">
                         {[
                           ["voicemail", "Smart voicemail drop", "Detects beeps, leaves tailored message"],
-                          ["handoff", "Human handoff on request", "Warm-transfers to front desk in one tap"],
-                          ["summary", "Post-call summaries", "Outcome + notes written to PMS"],
-                          ["hindi", "Auto language detect", "Switches EN / HI / Hinglish / TE mid-call"],
+                          ["handoff", "Human handoff on request", "Warm-transfers to your team in one tap"],
+                          ["summary", "Post-call summaries", "Outcome + notes written back to your stack"],
+                          ["hindi", "30+ languages", "Detects and switches language mid-call"],
                           ["recording", "Call recording + audit", "Consent captured, stored encrypted"],
-                          ["insurance", "Insurance pre-check", "Verifies coverage before booking"],
+                          V.guardrail,
                         ].map(([k, t, d]) => (
                           <div key={k} className="flex items-center gap-3">
                             <Toggle on={flags[k as keyof typeof flags]} onClick={() => setFlags({ ...flags, [k]: !flags[k as keyof typeof flags] })} />

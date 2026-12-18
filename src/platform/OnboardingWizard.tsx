@@ -541,7 +541,7 @@ export default function OnboardingWizard({ publicMode = false, onClose, onCreate
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
               <PhoneCall className="h-4 w-4" />
             </span>
-            Mira Health AI
+            Mira AI
           </button>
           <span className="rounded-full border border-ink/10 bg-white px-3 py-1 text-xs font-bold text-ink/60">No credit card required</span>
         </div>

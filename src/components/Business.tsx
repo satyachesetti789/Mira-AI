@@ -18,7 +18,7 @@ import {
 import { cn } from "../utils/cn";
 import { navigate } from "../platform/api";
 import { tiers, faqs, stack, hostingPaths, webhookCode } from "../data";
-import { Reveal, SectionHeading } from "./chrome";
+import { Reveal, SectionHeading, Magnetic } from "./chrome";
 
 /* ============================== PRICING ============================== */
 
@@ -82,7 +82,7 @@ export function Pricing({ onBook }: { onBook: () => void }) {
       </div>
       <Reveal delay={140}>
         <p className="mt-6 text-center text-sm text-ink/50">
-          Overage minutes at ₹6/min + GST · Volume &amp; annual discounts available for multi-branch Indian clinics
+          Overage minutes at ₹6/min + GST · Volume &amp; annual discounts available for multi-location teams
         </p>
       </Reveal>
     </section>
@@ -135,7 +135,7 @@ export function Hosting() {
               onClick={() => navigate("/onboard")}
               className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white px-6 py-3 text-sm font-bold text-ink hover:bg-cream"
             >
-              Preview self-serve clinic onboarding (/onboard)
+              Preview self-serve client onboarding (/onboard)
             </button>
           </div>
         </Reveal>
@@ -270,7 +270,7 @@ export function Faq() {
         eyebrow="Questions"
         title={
           <>
-            Everything clinics <span className="text-brand-700 italic">ask us.</span>
+            Everything teams <span className="text-brand-700 italic">ask us.</span>
           </>
         }
       />
@@ -314,20 +314,23 @@ export function Cta({ onBook }: { onBook: () => void }) {
               <PhoneCall className="h-3.5 w-3.5" /> Make the next connection
             </p>
             <h2 className="mx-auto mt-5 max-w-2xl font-display text-4xl leading-[1.05] font-medium text-balance sm:text-6xl">
-              Your patients are due. <span className="text-brand-300 italic">Let's bring them back.</span>
+              Your leads are waiting. <span className="text-brand-300 italic">Let's call them back.</span>
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-white/65 sm:text-base">
-              Give us your recall list. In 14 days we'll show you reactivated patients, recovered
-              revenue, and hours handed back to your team — or the trial costs nothing.
+              Give us a list — stale leads, missed calls, dormant customers. In 14 days we'll show you
+              reactivations, recovered revenue and hours handed back to your team — or the trial costs
+              nothing.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <button
-                onClick={onBook}
-                className="group inline-flex items-center gap-2 rounded-full bg-coral-500 px-8 py-4 text-[15px] font-bold text-white shadow-xl shadow-coral-500/30 transition hover:bg-coral-600"
-              >
-                Book a demo
-                <ArrowRight className="h-4.5 w-4.5 transition-transform group-hover:translate-x-1" />
-              </button>
+              <Magnetic strength={0.22}>
+                <button
+                  onClick={onBook}
+                  className="group inline-flex items-center gap-2 rounded-full bg-coral-500 px-8 py-4 text-[15px] font-bold text-white shadow-xl shadow-coral-500/30 transition hover:bg-coral-600"
+                >
+                  Book a demo
+                  <ArrowRight className="h-4.5 w-4.5 transition-transform group-hover:translate-x-1" />
+                </button>
+              </Magnetic>
               <a
                 href="#demo"
                 className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-8 py-4 text-[15px] font-bold text-white backdrop-blur transition hover:bg-white/10"
